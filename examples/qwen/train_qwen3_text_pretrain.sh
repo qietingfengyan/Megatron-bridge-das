@@ -14,15 +14,15 @@ SAVE_DIR=$(cd "$SAVE_DIR" && pwd)
 export LOCAL_HF_PATH=${LOCAL_HF_PATH:-/workspace/data/qwen3-config/qwen3-30b-a3b}
 DATA_PATH=${DATA_PATH:-/workspace/data/qwen3/mmap_qwen3_datasets_text_document}
 
+BRIDGE_ENV_SCRIPT=${BRIDGE_ENV_SCRIPT:-"$MEGATRON_PATH/env/env.sh"}
+export NVTE_USE_HIPBLASLT_GROUPEDGEMM=1
+export GPU_MAX_HW_QUEUES=4
+# Reserve enough space for the EP8 replica buffers when UltraEP is enabled.
+export ROCSHMEM_HEAP_SIZE=${ROCSHMEM_HEAP_SIZE:-2147483648}
+
+(cd "$MEGATRON_PATH/3rdparty/Megatron-Bridge" && ./scripts/switch_mcore.sh main)
 source /opt/dtk/env.sh
-# This recipe is built into Bridge. No HCU recipe registry copy is needed.
-BRIDGE="$MEGATRON_PATH/3rdparty/Megatron-Bridge"
-export PYTHONPATH="$MEGATRON_PATH/hcu_megatron_bridge/src:$BRIDGE/src:$BRIDGE/3rdparty/Megatron-LM:${PYTHONPATH:-}"
-export OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false CUDA_DEVICE_MAX_CONNECTIONS=1
-export GPU_MAX_HW_QUEUES=10 NVTE_USE_HIPBLASLT_GROUPEDGEMM=1 HSA_USE_SVM=0 HSA_FORCE_FINE_GRAIN_PCIE=1
-export MAX_NUM_NVL_PEERS=8 ROCSHMEM_BACKEND=ipc ROCSHMEM_HEAP_SIZE=2147483648
-unset ROCSHMEM_GDA_PROVIDER
-export NCCL_SOCKET_IFNAME=lo GLOO_SOCKET_IFNAME=lo NCCL_IB_DISABLE=1
+source "$BRIDGE_ENV_SCRIPT"
 
 DATA_CONFIG=(
     --dataset megatron-indexed "dataset.data_path=$DATA_PATH" 'dataset.split="949,50,1"'
@@ -62,6 +62,14 @@ RECIPE_ARGS=(
 echo "Saving $MODE output to $SAVE_DIR"
 case "$MODE" in
     dryrun) WORLD_SIZE=8 RANK=0 python3 "${RECIPE_ARGS[@]}" --dry-run ;;
-    train) torchrun --standalone --nproc_per_node=8 "${RECIPE_ARGS[@]}" 2>&1 | tee "$SAVE_DIR/train.log" ;;
+    train)
+        TORCHRUN_ARGS=(
+            --nnodes=1
+            --nproc_per_node=8
+            --master_addr=127.0.0.1
+            --master_port=29508
+        )
+        torchrun "${TORCHRUN_ARGS[@]}" "${RECIPE_ARGS[@]}" 2>&1 | tee "$SAVE_DIR/train.log"
+        ;;
     *) echo "Usage: $0 [RECIPE] [dryrun|train] [recipe overrides ...]" >&2; exit 2 ;;
 esac
