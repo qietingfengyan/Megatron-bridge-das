@@ -232,13 +232,14 @@ class Patch:
         # patch funcs
         if self.orig_func_or_cls_name is not None:
             setattr(self.orig_module, self.orig_func_or_cls_name, final_patch_func_or_cls)
-        for key, value in sys.modules.copy().items():
-            if (
-                self.orig_func_or_cls_name is not None
-                and hasattr(value, self.orig_func_or_cls_name)
-                and id(getattr(value, self.orig_func_or_cls_name)) == self.orig_func_or_cls_id
-            ):
-                setattr(value, self.orig_func_or_cls_name, final_patch_func_or_cls)
+        # Only replace imported aliases. hasattr() can invoke lazy __getattr__
+        # on unrelated modules (e.g. an uninitialized nvdlfw_inspect manager).
+        for module in sys.modules.copy().values():
+            if not isinstance(module, types.ModuleType):
+                continue
+            name = self.orig_func_or_cls_name
+            if name is not None and name in vars(module) and vars(module)[name] is self.orig_func_or_cls:
+                setattr(module, name, final_patch_func_or_cls)
 
         self.is_applied = True
         self.final_patch_func_or_cls = final_patch_func_or_cls

@@ -126,6 +126,7 @@ from megatron.bridge.recipes.utils.dataset_utils import (  # noqa: E402
     dataset_train_mode,
 )
 
+from hcu_megatron_bridge.features_manager.moe.ultraep_feature import UltraEPFeature
 from hcu_megatron_bridge.utils import _register_model_dump_hook  # noqa: E402
 
 
@@ -261,6 +262,7 @@ def _build_parser() -> argparse.ArgumentParser:
     checkpointing.add_argument("--load_dir", metavar="PATH", help="Set checkpoint.load.")
     checkpointing.add_argument("--save_interval", type=int, metavar="STEPS", help="Set checkpoint.save_interval.")
 
+    UltraEPFeature().register_args(parser)
     runtime = parser.add_argument_group("Runtime")
     runtime.add_argument("--dry-run", "--dry_run", action="store_true", dest="dryrun")
     runtime.add_argument("--deterministic", action="store_true")
@@ -521,6 +523,15 @@ def main(argv: list[str] | None = None) -> None:
     recipe = sync_offline_packing_alignment(recipe)
     recipe = sync_model_dataset_sequence_length(recipe)
 
+    UltraEPFeature().configure(recipe, args)
+    if args.moe_enable_ultraep and int(os.getenv("RANK", "0")) == 0:
+        logger.info(
+            "UltraEP enabled with %d replicas per EP rank, autotune=%s, start_iteration=%d, max_sms=%s",
+            args.moe_num_redundant_experts_per_rank,
+            args.moe_ultraep_autotune,
+            args.moe_ultraep_autotune_start_iteration,
+            args.moe_ultraep_autotune_grad_reduce_max_sms,
+        )
     step_func_name = args.step_func or recipe_step(recipe_name)
     forward_step = load_forward_step(step_func_name, mode=step_mode)
     _register_model_dump_hook(recipe)

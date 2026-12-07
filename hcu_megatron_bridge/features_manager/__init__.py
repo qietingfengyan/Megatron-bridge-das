@@ -15,6 +15,7 @@
 
 from .basic.megatron_basic import MegatronBasicFeature
 from .deepseekv4.deepseekv4_feature import DeepSeekV4Feature
+from .moe.ultraep_feature import UltraEPFeature
 from .profiler.profiler_feature import ProfilerFeature
 from .transformer.dsa_feature import DSAFeature
 from .transformer.hyper_connection_feature import HyperConnectionFeature
@@ -24,6 +25,7 @@ ADAPTOR_FEATURES = [
     MegatronBasicFeature(),
     DeepSeekV4Feature(),
     ProfilerFeature(),
+    UltraEPFeature(),
     DSAFeature(),
     HyperConnectionFeature(),
 ]

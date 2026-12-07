@@ -22,6 +22,8 @@ def patch_features():
             try:
                 feature.register_patches(MegatronPatchesManager, adaptor_args)
             except Exception as e:
+                if feature.feature_name == "moe_enable_ultraep":
+                    raise  # Never silently train a baseline when UltraEP was requested.
                 from .utils import print_only_rank0
                 print_only_rank0(f"[Warning] some feature has not been patched because {e!r}")
 

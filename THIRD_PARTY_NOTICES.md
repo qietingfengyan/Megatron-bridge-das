@@ -83,6 +83,18 @@ BSD-3-Clause 要求随发布保留完整版权声明、许可条件与免责声�
 | 38 | `hcu_megatron_bridge/core/transformer/experimental_attention_variant/csa_fused_compressor.py` | 基线无同名文件（Megatron-LM experimental attention 族）；对照来源待最终确认 | 保留 NVIDIA 声明，追加 HYGON Copyright；适配 HCU 融合压缩实现 |
 | 39 | `hcu_megatron_bridge/core/transformer/experimental_attention_variant/dsa_hip_kernels.py` | 基线无同名文件（Megatron-LM experimental attention 族）；对照来源待最终确认 | 保留 NVIDIA 声明，追加 HYGON Copyright；适配 HCU 内核后端 |
 
+### 2.3 UltraEP 适配层
+
+来源为 [HYGON-AI/Megatron-LM-das](https://github.com/HYGON-AI/Megatron-LM-das/tree/290b59f0feb9baf95a5ae6c2881b071a50e7d724)，基线为 `core_v0.19.2` 的 `290b59f0feb9baf95a5ae6c2881b071a50e7d724`。保留原文件版权声明。带 Apache-2.0 文件头的代码按原许可使用，未单列许可的 `eplb_manager.py` 沿用来源仓库默认的 NVIDIA BSD-3-Clause 许可。
+
+| 本仓库路径 | 来源及适配内容 |
+| --- | --- |
+| `hcu_megatron_bridge/core/transformer/moe/{eplb_manager,moe_layer_ultraep}.py` | LM 的同名模块。适配 Bridge 进程组、参数收集及权重加载。 |
+| `hcu_megatron_bridge/features_manager/moe/ultraep_feature.py` | LM 的 UltraEPFeature。适配 Bridge 参数和补丁目标。 |
+| `hcu_megatron_bridge/core/distributed/ultraep.py` | LM 的分布式参数过滤与梯度钩子。保留原生 DDP 路径。 |
+| `hcu_megatron_bridge/training/{ultraep_autotune,ultraep_checkpointing}.py` | LM 的训练步回调、checkpointing、TEGroupedLinear 和 TEGroupedMLP 包装。 |
+| `tests/unit_tests/hcu/test_ultraep.py`、`tests/functional_tests/ultraep.py` | LM 的 `test_ultraep_framework.py`。替换为 Bridge 的 provider、训练步及 checkpoint 接口。 |
+
 ## 3. 许可证全文位置
 
 | 许可证 | 全文位置 |
