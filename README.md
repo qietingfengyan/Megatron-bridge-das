@@ -80,22 +80,17 @@ python3 -m torch.distributed.run --standalone --nproc-per-node=4 tests/functiona
 
 功能测试使用两层 GPT、固定热点路由和真实 Bridge 训练步，对照前两步的 loss、有效梯度及分布式 Adam 更新。随后检查调优完成后的训练、分片 checkpoint 键和严格权重加载。运行八卡时将 `MAX_NUM_NVL_PEERS` 和 `--nproc-per-node` 同时改为 8。示例中的 IPC 堆大小仅用于这个小模型。
 
-### Qwen3 训练入口验证
+### Qwen3 单机 EP8 训练
 
-在上述单节点环境下，将 `LOCAL_HF_PATH` 指向本地 Qwen3-30B-A3B 配置和 tokenizer 目录。以下命令使用两层模型、mock 数据和随机初始化权重，运行三步以验证训练入口。完整调优流程由上面的功能测试覆盖。
+在仓库根目录执行 [Qwen3 文本预训练示例](examples/qwen/train_qwen3_text_pretrain.sh)。示例采用 Qwen3-30B-A3B 配方的前 12 层，随机初始化权重，使用本地 tokenizer 和 Megatron 索引数据。把 `DATA_PATH` 设为数据文件前缀，省略 `.bin`、`.idx` 后缀。将 `train` 换成 `dryrun` 可先检查最终配置。
 
 ```bash
-export ROCSHMEM_HEAP_SIZE=1073741824 NVTE_ALLOW_NONDETERMINISTIC_ALGO=1
-python3 -u -m torch.distributed.run --standalone --nproc-per-node=4 run_recipe.py \
-    --model qwen3_30b_a3b --mode pretrain --dataset mock \
-    --moe-enable-ultraep --moe-num-redundant-experts-per-rank 2 --moe-ultraep-autotune \
-    --max_steps 3 --global_batch_size 8 --micro_batch_size 1 --seq_length 128 \
-    mixed_precision.grad_reduce_in_fp32=true ddp.grad_reduce_in_fp32=true model.cuda_graph_impl=none model.cuda_graph_scope=[] \
-    model.num_layers=2 model.expert_model_parallel_size=4 model.pipeline_model_parallel_size=1 \
-    model.tensor_model_parallel_size=1 model.expert_tensor_parallel_size=1 \
-    model.moe_token_dispatcher_type=alltoall model.moe_flex_dispatcher_backend=null \
-    model.moe_router_dtype=fp32 model.moe_permute_fusion=false model.moe_router_fusion=false model.gradient_accumulation_fusion=true \
-    scheduler.lr_warmup_iters=1 "tokenizer.tokenizer_model=$LOCAL_HF_PATH" \
-    logger.log_interval=1 logger.tensorboard_dir=null checkpoint.save=null checkpoint.load=null dataset.num_workers=0 \
-    validation.eval_iters=0 validation.eval_interval=100
+export LOCAL_HF_PATH=/workspace/data/qwen3-config/qwen3-30b-a3b
+export DATA_PATH=/workspace/data/qwen3/mmap_qwen3_datasets_text_document
+
+bash examples/qwen/train_qwen3_text_pretrain.sh qwen3_30b_a3b_pretrain_config train
+bash examples/qwen/train_qwen3_text_pretrain.sh qwen3_30b_a3b_pretrain_config train \
+    --moe-enable-ultraep --moe-num-redundant-experts-per-rank 2 --moe-ultraep-autotune
 ```
+
+两次运行都使用 TP1、PP1、EP8、BF16、FP32 路由、序列长度 4096、全局批量 32 和微批量 2。每次训练 50 步，随后分别在验证集和测试集上评估 5 步。配置和日志默认保存在 `examples/qwen/logs/` 下各自的时间戳目录中。
